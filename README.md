@@ -1,6 +1,38 @@
-# PR Slack Notifier
+---
+title: pr-slack-notifier
+theme:
+  path: ./presenterm-theme.yaml
+---
 
-GitHub Enterprise 조직의 열린 PR 리뷰어들에게 Slack 알림을 보내는 Rust 프로그램입니다.
+```bash +exec_replace
+figlet -f standard "PR Slack" && figlet -f standard "Notifier"
+```
+
+GitHub PR 알림을 Slack으로 전달하는 CLI 도구
+
+- Rust로 작성
+- GitHub Enterprise API에서 열린 PR 조회
+- 리뷰 미완료 리뷰어에게 Slack 리뷰 요청 알림 발송
+- Assignee에게 리뷰어 알림 발송 안내 DM 전송
+
+<!-- end_slide -->
+
+## 왜 만들었나?
+
+사내 GitHub Enterprise는 외부 서비스 직접 연동이 불가
+
+- GitHub for Slack 앱 설치 불가 (네트워크 제한)
+- GitHub Actions에서 외부 Slack 호출 불가
+- GHE Webhook을 외부로 보낼 수 없는 구조
+
+**해결**: 내부 네트워크에서 GHE API를 polling하고, Slack API로 발송하는 중계 도구를 직접 만들었다
+
+```text
+[사내 네트워크]           [실행 환경]            [외부]
+  GHE API    ←────→   pr-slack-notifier   ────→   Slack API
+```
+
+<!-- end_slide -->
 
 ## 기능
 
@@ -14,13 +46,17 @@ GitHub Enterprise 조직의 열린 PR 리뷰어들에게 Slack 알림을 보내�
 - `--auto-send` 옵션으로 확인 없이 자동 전송
 - `--verbose` 옵션으로 상세 로그 출력
 
-## 사전 요구사항
+<!-- end_slide -->
+
+## 사전 요구사항 및 빌드
+
+### 사전 요구사항
 
 - Rust toolchain (1.85+)
 - GitHub Personal Access Token (repo 읽기 권한)
 - Slack Bot Token
 
-## 빌드
+### 빌드
 
 ```bash
 # 릴리스 빌드 (strip + LTO 최적화 적용)
@@ -33,14 +69,16 @@ make check
 sudo make install
 ```
 
-## 설정
+<!-- end_slide -->
+
+## 설정: config.json
+
+### config.json
 
 ```bash
 # config-sample.json 을 복사하여 config.json을 생성합니다.
 cp config-sample.json config.json
 ```
-
-`config.json` 필드 설명:
 
 | 필드 | 설명 |
 |---|---|
@@ -51,6 +89,19 @@ cp config-sample.json config.json
 | `REMINDER_HOURS` | 리마인더 기준 시간 (예: `48` → 48시간 이상 경과된 PR만 알림, 미설정 시 전체) |
 | `USER_MAPPING` | GitHub username → Slack user ID 매핑 |
 
+```json
+{
+    "GITHUB_API_URL": "https://your-domain/api/v3",
+    "GITHUB_ORGS": ["your-org-1", "your-org-2"],
+    "GITHUB_TOKEN": "ghp_xxx...",
+    "SLACK_BOT_TOKEN": "xoxb-xxx...",
+    "REMINDER_HOURS": 48,
+    "USER_MAPPING": {
+        "github-username": "U01ABCDEF"
+    }
+}
+```
+
 ### 환경변수
 
 환경변수가 설정되어 있으면 `config.json`보다 우선합니다.
@@ -59,13 +110,6 @@ cp config-sample.json config.json
 export GITHUB_TOKEN="ghp_xxxxx"
 export SLACK_BOT_TOKEN="xoxb-xxxxx"
 ```
-
-### Slack Bot 설정
-
-Slack App에 다음 권한이 필요합니다:
-
-- `chat:write` - 메시지 전송
-- `im:write` - DM 전송
 
 ### USER_MAPPING 설정
 
@@ -83,6 +127,36 @@ Slack user ID 확인 방법:
     }
 }
 ```
+
+<!-- end_slide -->
+
+## Slack Bot 권한 설정
+
+**OAuth & Permissions** → **Bot Token Scopes**에 다음 권한 추가:
+
+- `chat:write` - 메시지 전송
+- `im:write` - DM 전송
+
+<!-- column_layout: [1, 2] -->
+
+<!-- column: 0 -->
+![Slack Bot Permission Scopes](images/slack_bot_permission_scopes.png)
+
+<!-- end_slide -->
+
+## Slack Bot 앱 설치
+
+권한 추가 후 **Install App to Workspace**로 앱을 워크스페이스에 설치 (또는 재설치)
+
+- scope 변경 시 반드시 **Reinstall App**해야 토큰에 반영됨 (재설치 안 하면 `missing_scope` 에러 발생)
+- 설치 후 발급되는 `xoxb-...` 토큰을 `SLACK_BOT_TOKEN`에 설정
+<!-- column_layout: [1, 2] -->
+
+<!-- column: 0 -->
+
+![Slack Bot Install App](images/slack_bot_install_app.png)
+
+<!-- end_slide -->
 
 ## 사용법
 
@@ -106,11 +180,19 @@ pr-slack-notifier --config /path/to/config.json
 # 옵션 조합
 pr-slack-notifier --dry-run --config ./my-config.json
 
-# 버전 확인
 pr-slack-notifier --version
 ```
 
-## Docker
+### 사용법: 자동 실행 (cron)
+
+평일(월~금) 업무 시간(09:00 ~ 20:00)에 3시간마다 자동 전송하고 로그를 파일에 남기려면:
+
+```bash
+# crontab -e
+0 9-20/3 * * 1-5 /Users/ysoftman/workspace/pr-slack-notifier/target/debug/pr-slack-notifier --auto-send --config /Users/ysoftman/workspace/pr-slack-notifier/config.json 2>> /Users/ysoftman/workspace/pr-slack-notifier/send_log.log
+```
+
+### 사용법: Docker
 
 ```bash
 # 빌드
@@ -128,11 +210,13 @@ docker run --rm \
   pr-slack-notifier --config /config.json
 ```
 
+<!-- end_slide -->
+
 ## 메시지 예시
 
 알림 메시지는 Block Kit 형식으로 전송됩니다:
 
-리뷰어에게 보내는 메시지:
+**리뷰어 알림 DM:**
 
 ```text
 📬 PR 리뷰 요청
@@ -149,7 +233,7 @@ my-sdk#15: SDK v2 마이그레이션
 🤖 PR Notifier | 리뷰 요청 알림
 ```
 
-Assignee에게 보내는 메시지:
+**Assignee 알림 발송 안내 DM:**
 
 ```text
 📣 PR 리뷰 알림 발송 안내
@@ -162,19 +246,12 @@ my-api#42: API 응답 캐싱 추가
 🤖 PR Notifier | 리뷰 알림 발송 안내
 ```
 
+<!-- end_slide -->
+
 ## 프레젠테이션
 
-[presenterm](https://github.com/mfontanini/presenterm)으로 프로젝트 소개 슬라이드를 볼 수 있습니다.
+[presenterm](https://github.com/mfontanini/presenterm)으로 이 문서를 슬라이드로 볼 수 있습니다.
 
 ```bash
-presenterm -X about_this.md
-```
-
-## cron 설정 예시
-
-평일(월~금) 업무 시간(09:00 ~ 20:00)에만 3시간마다 자동 전송하고 로그를 파일에 남기려면:
-
-```bash
-# crontab -e
-0 9-20/3 * * 1-5 /Users/ysoftman/workspace/pr-slack-notifier/target/debug/pr-slack-notifier --auto-send --config /Users/ysoftman/workspace/pr-slack-notifier/config.json 2>> /Users/ysoftman/workspace/pr-slack-notifier/send_log.log
+presenterm -X README.md
 ```
