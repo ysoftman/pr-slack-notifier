@@ -37,9 +37,9 @@ body = """
 {% else %}\
     ## [Unreleased]
 {% endif %}\
-{% for entry in commits | commit_groups(groups=commit_parsers_groups) %}
-    ### {{ entry.group }}
-    {% for commit in entry.commits %}
+{% for group, commits in commits | group_by(attribute="group") %}
+    ### {{ group | striptags | trim }}
+    {% for commit in commits %}
         - {% if commit.scope %}**{{ commit.scope }}:** {% endif %}\
             {% if commit.breaking %}[**BREAKING**] {% endif %}\
             {{ commit.message | split(pat="\n") | first | trim | upper_first }} \
@@ -65,22 +65,22 @@ commit_preprocessors = [
 ]
 # 아래 skip 규칙이 breaking change 커밋을 지우지 않게 한다
 protect_breaking_commits = true
-# 위에서부터 처음 맞는 규칙이 적용되고, 그룹은 이 순서대로 출력된다
+# 위에서부터 처음 맞는 규칙이 적용된다.
+# group 앞의 <!-- NN --> 은 출력 순서를 정하는 정렬 키이며 출력에는 나타나지 않는다.
 commit_parsers = [
   { message = '^chore\(release\)', skip = true },
   { message = '^Merge (pull request|branch|remote-tracking branch) ', skip = true },
-  { message = '^feat(\(.+\))?!?:', group = "🚀 Features" },
-  { message = '^fix(\(.+\))?!?:', group = "🐛 Bug Fixes" },
-  { message = '^perf(\(.+\))?!?:', group = "⚡ Performance" },
-  { message = '^refactor(\(.+\))?!?:', group = "🚜 Refactor" },
-  { message = '^docs?(\(.+\))?!?:', group = "📚 Documentation" },
-  { message = '^style(\(.+\))?!?:', group = "🎨 Styling" },
-  { message = '^test(\(.+\))?!?:', group = "🧪 Testing" },
-  { message = '^build(\(.+\))?!?:', group = "📦 Build" },
-  { message = '^ci(\(.+\))?!?:', group = "👷 CI" },
-  { message = '^chore(\(.+\))?!?:', group = "⚙️ Miscellaneous Tasks" },
-  { message = '^([Rr]evert(\(.+\))?!?:|Revert ")', group = "◀️ Revert" },
-  { message = '.*', group = "💼 Other" },
+  { message = '^feat(\(.+\))?!?:', group = "<!-- 00 -->🚀 Features" },
+  { message = '^fix(\(.+\))?!?:', group = "<!-- 02 -->🐛 Bug Fixes" },
+  { message = '^perf(\(.+\))?!?:', group = "<!-- 05 -->⚡ Performance" },
+  { message = '^refactor(\(.+\))?!?:', group = "<!-- 06 -->🚜 Refactor" },
+  { message = '^style(\(.+\))?!?:', group = "<!-- 07 -->🎨 Styling" },
+  { message = '^docs?(\(.+\))?!?:', group = "<!-- 08 -->📚 Documentation" },
+  { message = '^test(\(.+\))?!?:', group = "<!-- 09 -->🧪 Testing" },
+  { message = '^(chore|build)\(deps.*\)!?:', group = "<!-- 10 -->📦 Dependencies" },
+  { message = '^(chore|ci|build)(\(.+\))?!?:', group = "<!-- 11 -->⚙️ Miscellaneous Tasks" },
+  { message = '^([Rr]evert(\(.+\))?!?:|Revert ")', group = "<!-- 12 -->◀️ Revert" },
+  { message = '.*', group = "<!-- 13 -->💼 Other" },
 ]
 filter_commits = false
 tag_pattern = "v[0-9].*"
