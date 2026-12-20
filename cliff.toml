@@ -1,0 +1,97 @@
+# git-cliff 설정
+# https://git-cliff.org/docs/configuration
+#
+# 커밋 메시지는 Conventional Commits 형식을 따른다.
+# https://www.conventionalcommits.org
+#   <type>(<scope>)!: <description>
+#   type: feat, fix, perf, refactor, docs, style, test, build, ci, chore, revert
+#   ! 또는 본문의 "BREAKING CHANGE:" 는 호환성이 깨지는 변경을 뜻한다.
+#
+# 사용 예
+#   # 전체 CHANGELOG.md 생성
+#   git cliff -o CHANGELOG.md
+#   # 아직 태그되지 않은 변경만 출력
+#   git cliff --unreleased
+#   # 다음 버전 계산 (feat → minor, 그 외 → patch)
+#   git cliff --bumped-version
+#   # 다음 버전을 붙인다고 가정하고 CHANGELOG.md 생성
+#   git cliff --bump -o CHANGELOG.md
+
+[changelog]
+header = """
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+"""
+# 릴리스마다 렌더링되는 Tera 템플릿
+# https://keats.github.io/tera/docs/
+body = """
+{% set repo = "https://github.com/ysoftman/pr-slack-notifier" %}\
+{% if version %}\
+    {% if previous.version %}\
+        ## [{{ version | trim_start_matches(pat="v") }}]({{ repo }}/compare/{{ previous.version }}...{{ version }}) - {{ timestamp | date(format="%Y-%m-%d") }}
+    {% else %}\
+        ## [{{ version | trim_start_matches(pat="v") }}]({{ repo }}/tree/{{ version }}) - {{ timestamp | date(format="%Y-%m-%d") }}
+    {% endif %}\
+{% else %}\
+    ## [Unreleased]
+{% endif %}\
+{% for entry in commits | commit_groups(groups=commit_parsers_groups) %}
+    ### {{ entry.group }}
+    {% for commit in entry.commits %}
+        - {% if commit.scope %}**{{ commit.scope }}:** {% endif %}\
+            {% if commit.breaking %}[**BREAKING**] {% endif %}\
+            {{ commit.message | split(pat="\n") | first | trim | upper_first }} \
+            ([{{ commit.id | truncate(length=7, end="") }}]({{ repo }}/commit/{{ commit.id }}))\
+    {% endfor %}
+{% endfor %}
+"""
+footer = ""
+# 본문 앞뒤 공백 제거
+trim = true
+# 릴리스할 커밋이 없어도 헤더를 렌더링
+render_always = true
+
+[git]
+conventional_commits = true
+# type prefix 를 쓰기 전의 커밋도 "Other" 그룹으로 남긴다
+filter_unconventional = false
+require_conventional = false
+split_commits = false
+commit_preprocessors = [
+  # squash merge 커밋의 "(#12)" 를 PR 링크로 바꾼다
+  { pattern = '\(#(\d+)\)', replace = "([#${1}](https://github.com/ysoftman/pr-slack-notifier/pull/${1}))" },
+]
+# 아래 skip 규칙이 breaking change 커밋을 지우지 않게 한다
+protect_breaking_commits = true
+# 위에서부터 처음 맞는 규칙이 적용되고, 그룹은 이 순서대로 출력된다
+commit_parsers = [
+  { message = '^chore\(release\)', skip = true },
+  { message = '^Merge (pull request|branch|remote-tracking branch) ', skip = true },
+  { message = '^feat(\(.+\))?!?:', group = "🚀 Features" },
+  { message = '^fix(\(.+\))?!?:', group = "🐛 Bug Fixes" },
+  { message = '^perf(\(.+\))?!?:', group = "⚡ Performance" },
+  { message = '^refactor(\(.+\))?!?:', group = "🚜 Refactor" },
+  { message = '^docs?(\(.+\))?!?:', group = "📚 Documentation" },
+  { message = '^style(\(.+\))?!?:', group = "🎨 Styling" },
+  { message = '^test(\(.+\))?!?:', group = "🧪 Testing" },
+  { message = '^build(\(.+\))?!?:', group = "📦 Build" },
+  { message = '^ci(\(.+\))?!?:', group = "👷 CI" },
+  { message = '^chore(\(.+\))?!?:', group = "⚙️ Miscellaneous Tasks" },
+  { message = '^([Rr]evert(\(.+\))?!?:|Revert ")', group = "◀️ Revert" },
+  { message = '.*', group = "💼 Other" },
+]
+filter_commits = false
+tag_pattern = "v[0-9].*"
+topo_order = false
+topo_order_commits = true
+sort_commits = "oldest"
+
+[bump]
+# 0.x 에서도 feat 는 minor 를 올린다
+features_always_bump_minor = true
+# 0.x 에서 breaking change 는 major(1.0.0) 대신 minor 를 올린다
+breaking_always_bump_major = false
+# 태그가 하나도 없을 때 쓰는 버전 (Cargo.toml 의 version 과 맞춤)
+initial_tag = "v0.1.0"
