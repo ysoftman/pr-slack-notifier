@@ -252,16 +252,18 @@ my-api#42: API 응답 캐싱 추가
 
 ## Release
 
-릴리스 노트는 [git-cliff](https://git-cliff.org)로 커밋 이력에서 생성한다(설정: `cliff.toml`). 버전 태그(`v*`)를 만든 뒤 그 태그의 변경 내용을 gh 릴리스 노트로 넣는다. 예: v0.1.0 릴리스 (macOS, `pbcopy`/`pbpaste` 사용)
+릴리스 노트는 [git-cliff](https://git-cliff.org)로 커밋 이력에서 생성한다(설정: `cliff.toml`). 버전 태그(`v0.1.1` 처럼 `v` 붙은 semver)를 올리면 release workflow(`.github/workflows/release.yml`)가 그 태그의 변경 내용으로 GitHub 릴리스를 만든다. 릴리스가 이미 있으면 노트만 갱신한다. 예: v0.1.1 릴리스 (macOS, `pbcopy`/`pbpaste` 사용)
 
 ```bash
-# 버전 태그를 만들고 원격에 올린다
-git tag v0.1.0
-git push origin v0.1.0
+# 다음 버전 확인(conventional commits 기준)
+git cliff --bumped-version
+# 버전 태그를 만들고 main 과 함께 원격에 올리면 release workflow 가 GitHub 릴리스를 만든다
+git tag v0.1.1
+git push origin main v0.1.1
 # 가장 최근 태그 버전의 변경 내용만, changelog header 없이 클립보드에 복사
 git cliff --strip all --latest | pbcopy
-# 클립보드 내용을 릴리스 노트로 GitHub 릴리스 생성
-gh release create v0.1.0 --verify-tag --title v0.1.0 --notes "$(pbpaste)"
+# 노트를 고쳐야 하면 클립보드 내용(필요하면 고친 뒤)으로 GitHub 릴리스 노트를 바꾼다
+gh release edit v0.1.1 --notes "$(pbpaste)"
 ```
 
 <!-- end_slide -->
