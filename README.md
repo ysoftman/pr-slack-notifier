@@ -248,6 +248,8 @@ my-api#42: API 응답 캐싱 추가
 
 <!-- end_slide -->
 
+<!-- skip_slide -->
+
 ## Release
 
 릴리스 노트는 [git-cliff](https://git-cliff.org)로 커밋 이력에서 생성한다(설정: `cliff.toml`). 버전 태그(`v*`)를 만든 뒤 그 태그의 변경 내용을 gh 릴리스 노트로 넣는다. 예: v0.1.0 릴리스 (macOS, `pbcopy`/`pbpaste` 사용)
